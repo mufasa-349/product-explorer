@@ -8,7 +8,9 @@ import SearchBar from './SearchBar.jsx';
 import StorePicker from './StorePicker.jsx';
 import Summary from './Summary.jsx';
 import PriceTable from './PriceTable.jsx';
-import CountryDetail from './CountryDetail.jsx';
+import CountryDetail, { CountryDetailSkeleton } from './CountryDetail.jsx';
+import { pendingCountries } from './PendingRows.jsx';
+import Elapsed from './Elapsed.jsx';
 import StoreStatus from './StoreStatus.jsx';
 import { SimilarOffers } from './Offers.jsx';
 import Flag from './Flag.jsx';
@@ -40,7 +42,7 @@ export default function App() {
   useEffect(() => save('currency', currency), [currency]);
   useEffect(() => save('recentSearches', recent), [recent]);
 
-  const result = useMemo(() => (catalog ? compare(state.sites, catalog) : null), [state.sites, catalog]);
+  const result = useMemo(() => (catalog ? compare(state.sites, catalog, state.phase === 'done') : null), [state.sites, catalog, state.phase]);
 
   const idle = state.phase === 'idle';
   const searching = state.phase === 'searching';
@@ -83,6 +85,8 @@ export default function App() {
   const selected = pickedRow || (wide ? result.rows[0] : null);
   const select = code => setPicked(!wide && picked === code ? null : code);
 
+  const pending = searching ? pendingCountries(catalog, state.sites, result.rows) : [];
+
   const searchBar = (
     <SearchBar
       large={idle}
@@ -114,7 +118,11 @@ export default function App() {
             <StorePicker catalog={catalog} excluded={excluded} onChange={setExcluded} disabled={searching} />
           </div>
         </div>
-        {searching && <progress className="loadbar" value={finished} max={states.length} aria-label="Arama ilerlemesi" />}
+        {searching && (
+          <div className="loadbar" role="progressbar" aria-label="Arama ilerlemesi" aria-valuenow={finished} aria-valuemin={0} aria-valuemax={states.length}>
+            <span style={{ width: `${(finished / states.length) * 100}%` }} />
+          </div>
+        )}
       </header>
 
       {idle ? (
@@ -141,8 +149,10 @@ export default function App() {
         <main className="results">
           <div className="results-head">
             <h1>{state.query}</h1>
-            <p aria-live="polite">
-              {searching ? `${finished}/${states.length} mağaza tarandı` : 'Arama tamamlandı'}
+            <p className="results-state">
+              {searching && <span className="spinner" aria-hidden="true" />}
+              <span aria-live="polite">{searching ? `${finished}/${states.length} mağaza tarandı` : 'Arama tamamlandı'}</span>
+              {searching && <Elapsed key={state.query} />}
             </p>
           </div>
 
@@ -150,19 +160,19 @@ export default function App() {
           {state.fallback && <p className="notice">Ev bilgisayarı kapalı olduğu için aramayı sunucu yapıyor. Daha yavaş sürer ve bazı ülkeler eksik kalabilir.</p>}
           {state.warning && <p className="notice">{state.warning}</p>}
 
-          {result.rows.length > 0 ? (
+          {result.soldAs && <p className="notice">Bu ürün mağazalarda “{result.soldAs}” ekiyle satılıyor; o modelin fiyatları karşılaştırılıyor.</p>}
+
+          {result.rows.length > 0 || searching ? (
             <>
               <Summary result={result} show={show} searching={searching} finished={finished} total={states.length} />
               <div className="workspace">
-                <PriceTable result={result} currency={currency} show={show} selected={selected} onSelect={select} inline={!wide} />
-                {wide && <aside className="panel" aria-label="Seçili ülke"><CountryDetail row={selected} show={show} currency={currency} /></aside>}
+                <PriceTable result={result} pending={pending} currency={currency} show={show} selected={selected} onSelect={select} inline={!wide} />
+                {wide && <aside className="panel" aria-label="Seçili ülke">{selected ? <CountryDetail row={selected} show={show} currency={currency} /> : <CountryDetailSkeleton />}</aside>}
               </div>
             </>
           ) : (
             <div className="panel empty">
-              {searching
-                ? <p>İlk fiyatlar birkaç saniye içinde burada görünecek.</p>
-                : <p>Birebir eşleşen fiyat bulunamadı. Ürün adını kısaltmayı veya model kodunu yazmayı deneyin.</p>}
+              <p>Birebir eşleşen fiyat bulunamadı. Ürün adını kısaltmayı veya model kodunu yazmayı deneyin.</p>
             </div>
           )}
 

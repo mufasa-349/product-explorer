@@ -10,7 +10,7 @@ export function OfferList({ offers, show, currency, withCountry = false }) {
             {withCountry && <Flag code={offer.site.country} />}
             <span className="offer-text">
               <span className="offer-title">{offer.title}</span>
-              <span className="offer-meta">{[offer.site.label, offer.reason].filter(Boolean).join(', ')}</span>
+              <span className="offer-meta">{[offer.site.label, offer.reason || offer.note].filter(Boolean).join(', ')}</span>
             </span>
             <span className="offer-price">
               {offer.priceTry ? show(offer.priceTry) : 'Fiyat yok'}

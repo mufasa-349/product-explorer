@@ -1,13 +1,16 @@
 import { Fragment } from 'react';
 import Flag from './Flag.jsx';
 import CountryDetail from './CountryDetail.jsx';
+import PendingRows from './PendingRows.jsx';
 import { money, signedPercent } from './format.js';
 import { useMediaQuery } from './useMediaQuery.js';
 
 // Çubukların tam genişliğe ulaştığı en küçük fark; %1'lik farklar büyük görünmesin.
 const MIN_SCALE = 0.1;
+// Tek bir aşırı fiyat diğer çubukları görünmez yapmasın; yüzde yine gerçek değeri gösterir.
+const MAX_SCALE = 1;
 
-export default function PriceTable({ result, currency, show, selected, onSelect, inline }) {
+export default function PriceTable({ result, pending, currency, show, selected, onSelect, inline }) {
   const { rows, home } = result;
   // Dar ekranda CSS ile gizlenen sütunlar sayılmaz, yoksa tablo boş sütun açar.
   const phone = useMediaQuery('(max-width: 600px)');
@@ -15,7 +18,7 @@ export default function PriceTable({ result, currency, show, selected, onSelect,
   const visibleColumns = phone ? 2 : tablet ? 3 : 4;
   const reference = home || rows[0];
   const ratioOf = row => row.best.priceTry / reference.best.priceTry - 1;
-  const scale = Math.max(MIN_SCALE, ...rows.map(row => Math.abs(ratioOf(row))));
+  const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, ...rows.map(row => Math.abs(ratioOf(row)))));
 
   return (
     <div className="panel">
@@ -24,7 +27,7 @@ export default function PriceTable({ result, currency, show, selected, onSelect,
           <tr>
             <th scope="col">Ülke</th>
             <th scope="col" className="col-product">Ürün</th>
-            <th scope="col" className="col-delta">{home ? 'Türkiye fiyatına göre' : 'En ucuza göre'}</th>
+            <th scope="col" className="col-delta">{home || !rows.length ? 'Türkiye fiyatına göre' : 'En ucuza göre'}</th>
             <th scope="col" className="col-local is-number">Yerel fiyat</th>
             <th scope="col" className="is-number">Fiyat</th>
           </tr>
@@ -59,7 +62,7 @@ export default function PriceTable({ result, currency, show, selected, onSelect,
                   <td className="col-delta">
                     <div className={`delta ${tone}`}>
                       <span className="delta-track" aria-hidden="true">
-                        <span className="delta-bar" style={{ width: `${(Math.abs(ratio) / scale) * 50}%`, [ratio < 0 ? 'right' : 'left']: '50%' }} />
+                        <span className="delta-bar" style={{ width: `${Math.min(1, Math.abs(ratio) / scale) * 50}%`, [ratio < 0 ? 'right' : 'left']: '50%' }} />
                       </span>
                       <span className="delta-text">{deltaText}</span>
                     </div>
@@ -76,6 +79,7 @@ export default function PriceTable({ result, currency, show, selected, onSelect,
               </Fragment>
             );
           })}
+          <PendingRows pending={pending} />
         </tbody>
       </table>
     </div>

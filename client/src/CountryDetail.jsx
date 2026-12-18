@@ -2,6 +2,18 @@ import Flag from './Flag.jsx';
 import { OfferList } from './Offers.jsx';
 import { money, percent } from './format.js';
 
+export function CountryDetailSkeleton() {
+  return (
+    <div className="detail" aria-hidden="true">
+      <div className="detail-image is-loading"><span className="bone" /></div>
+      <span className="bone" style={{ width: '45%' }} />
+      <span className="bone" style={{ width: '92%' }} />
+      <span className="bone is-figure" />
+      <p className="detail-place">İlk fiyat geldiğinde ürün burada görünecek.</p>
+    </div>
+  );
+}
+
 export default function CountryDetail({ row, show, currency }) {
   const { country, best, offers } = row;
   const image = best.image || offers.find(offer => offer.image)?.image;
@@ -12,7 +24,7 @@ export default function CountryDetail({ row, show, currency }) {
           <img src={image} alt="" onError={(event) => { event.target.parentElement.hidden = true; }} />
         </div>
       )}
-      <p className="detail-place"><Flag code={country.code} /> {country.name}, {best.site.label}</p>
+      <p className="detail-place"><Flag code={country.code} /> {country.name}, {best.site.label}{best.note && ` (${best.note.toLocaleLowerCase('tr')})`}</p>
       <h2 className="detail-title">{best.title}</h2>
       <p className="detail-price">
         {show(best.priceTry)}

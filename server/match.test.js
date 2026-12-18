@@ -22,6 +22,14 @@ const cases = [
   ['iphone 17', 'Apple iPhone 17 Pro 256GB', false],
   ['sony wh-1000xm5', 'Sony WH1000XM5 Kablosuz Kulaklık', true],
   ['sony wh-1000xm5', 'Sony WH-1000XM4', false],
+  ['manscaped lawn mower 5.0 ultra white', 'MANSCAPED® The Lawn Mower® 5.0 Ultra Groin & Body Hair Trimmer', true],
+  ['manscaped lawn mower 5.0 ultra white', 'MANSCAPED® The Lawn Mower® 5.0 Ultra Groin & Body Hair Trimmer, White Hot', true],
+  ['manscaped lawn mower 5.0 ultra white', 'MANSCAPED The Lawn Mower 5.0 Ultra Trimmer, Waterproof Groomer with Travel Case, Forged Gold', false],
+  ['manscaped lawn mower 5.0 ultra', 'MANSCAPED® The Lawn Mower® 5.0 Ultra Groin & Body Hair Trimmer – Dual-Head Trimmer & Foil Blades, Wet/Dry Groomer with Travel Case, White', true],
+  ['manscaped lawn mower 5.0 ultra', 'Manscaped Lawn Mower® 5.0 Ultra SkinSafe™ Replacement Trimmer Blade', false],
+  ['manscaped lawn mower 5.0 ultra', 'MANSCAPED® The Lawn Mower® 3.0 Plus Groin & Body Hair Trimmer', false],
+  ['iphone 17 256gb siyah', 'Apple iPhone 17 256GB Black', true],
+  ['iphone 17 256gb siyah', 'Apple iPhone 17 256GB Lavendel Weiß', false],
   ['dyson v15', 'Dyson V15 Detect Kablosuz Süpürge', true]
 ];
 
@@ -31,3 +39,9 @@ for (const [query, title, expected] of cases) {
     assert.strictEqual(result.exact, expected, JSON.stringify(result));
   });
 }
+
+test('ana model bulunup ek ad taşıyan ilanlar varyant olarak işaretlenir', () => {
+  const result = classify('manscaped lawn mower 5.0 white', 'MANSCAPED The Lawn Mower 5.0 Ultra Trimmer');
+  assert.strictEqual(result.exact, false);
+  assert.strictEqual(result.variant, 'ultra');
+});

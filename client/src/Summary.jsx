@@ -1,9 +1,29 @@
 import Flag from './Flag.jsx';
 import { signedPercent } from './format.js';
 
+function SummarySkeleton({ finished, total }) {
+  return (
+    <dl className="summary">
+      {['En düşük fiyat', 'Türkiye fiyatı', "Türkiye'ye göre fark"].map((label, index) => (
+        <div key={label} className={index === 0 ? 'summary-main' : ''}>
+          <dt>{label}</dt>
+          <dd><span className="bone is-figure" /></dd>
+          <dd className="summary-note"><span className="bone" style={{ width: '55%' }} /></dd>
+        </div>
+      ))}
+      <div>
+        <dt>Kapsam</dt>
+        <dd>{finished}/{total}</dd>
+        <dd className="summary-note">mağaza tarandı</dd>
+      </div>
+    </dl>
+  );
+}
+
 export default function Summary({ result, show, searching, finished, total }) {
   const { rows, home, comparedStores } = result;
   const best = rows[0];
+  if (!best) return <SummarySkeleton finished={finished} total={total} />;
   const gap = home && best && best !== home ? best.best.priceTry - home.best.priceTry : null;
 
   return (

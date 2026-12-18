@@ -70,7 +70,8 @@ async function searchTechnopolis(query) {
           let price = '';
           if (euroPriceValue) {
             const priceText = euroPriceValue.textContent || '';
-            const cleaned = priceText.replace(/[^\d.,]/g, '').trim();
+            // Yalnızca ilk tutar; yanındaki vergi notu, satıcı sayısı vb. karışmasın
+            const cleaned = (priceText.replace(/\s/g, '').match(/\d[\d.,]*\d|\d/) || [''])[0];
             if (cleaned) {
               const lastComma = cleaned.lastIndexOf(',');
               const lastDot = cleaned.lastIndexOf('.');

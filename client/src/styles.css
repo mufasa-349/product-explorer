@@ -17,6 +17,8 @@
   --dearer-bar: #cf7a66;
   --busy: #3a62b5;
   --partial: #94650a;
+  --bone: #e6e9ee;
+  --bone-light: #f6f7f9;
   --shadow: 0 12px 32px rgb(23 27 36 / .16);
   --radius: 6px;
   font-family: 'IBM Plex Sans Variable', system-ui, sans-serif;
@@ -45,6 +47,8 @@
     --dearer-bar: #a85a49;
     --busy: #8fb0f5;
     --partial: #d9ab55;
+    --bone: #262c37;
+    --bone-light: #3a4352;
     --shadow: 0 12px 32px rgb(0 0 0 / .5);
   }
 }
@@ -94,10 +98,19 @@ a:hover { text-decoration-color: currentColor; }
 .brand { font-weight: 650; letter-spacing: -.01em; white-space: nowrap; }
 .topbar .search { flex: 1; max-width: 680px; }
 .topbar-tools { display: flex; gap: 10px; margin-left: auto; }
-.loadbar { position: absolute; inset: auto 0 -1px; display: block; width: 100%; height: 2px; appearance: none; border: 0; background: none; }
-.loadbar::-webkit-progress-bar { background: none; }
-.loadbar::-webkit-progress-value { background: var(--busy); transition: width .4s; }
-.loadbar::-moz-progress-bar { background: var(--busy); }
+.loadbar { position: absolute; inset: auto 0 -1px; height: 2px; overflow: hidden; }
+.loadbar span { position: absolute; inset: 0 auto 0 0; background: var(--busy); transition: width .5s ease-out; }
+.loadbar::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 22%; background: linear-gradient(90deg, transparent, var(--busy), transparent); animation: sweep 1.6s linear infinite; }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(560%); } }
+
+.spinner { flex: none; width: 14px; height: 14px; border: 2px solid color-mix(in srgb, var(--busy) 28%, transparent); border-top-color: var(--busy); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+
+/* Yükleniyor iskeleti */
+.bone { display: inline-block; height: 11px; border-radius: 3px; vertical-align: middle; background: linear-gradient(90deg, var(--bone) 30%, var(--bone-light) 50%, var(--bone) 70%) 0 0 / 300% 100%; animation: shimmer 1.5s linear infinite; }
+.bone.is-price { width: 76px; height: 14px; }
+.bone.is-figure { width: 132px; max-width: 80%; height: 22px; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
 .segmented { display: flex; height: 38px; padding: 3px; border-radius: var(--radius); background: var(--page); }
 .segmented button { border: 0; border-radius: 4px; background: none; padding: 0 11px; color: var(--muted); font-size: .9rem; font-weight: 500; }
@@ -146,7 +159,8 @@ a:hover { text-decoration-color: currentColor; }
 .results { max-width: 1400px; margin: 0 auto; padding: 26px 28px 72px; }
 .results-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 16px; }
 .results-head h1 { font-size: 1.4rem; font-weight: 600; letter-spacing: -.015em; overflow-wrap: anywhere; }
-.results-head p { color: var(--muted); font-variant-numeric: tabular-nums; }
+.results-state { display: flex; align-items: center; gap: 9px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.elapsed { padding-left: 9px; border-left: 1px solid var(--line-strong); }
 .notice { margin-bottom: 16px; padding: 11px 16px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); }
 .notice.is-error { border-color: var(--dearer); color: var(--dearer); }
 .empty { padding: 48px 24px; text-align: center; color: var(--muted); }
@@ -191,6 +205,13 @@ a:hover { text-decoration-color: currentColor; }
 .prices .row-price { font-size: 1.07rem; font-weight: 600; }
 .row-delta { display: none; }
 
+.prices tbody .pending-row:hover { background: none; }
+.pending-row .row-button::after { content: none; }
+.pending-row.is-active .row-store { color: var(--busy); }
+.pending-row:not(.is-active) { color: var(--muted); }
+.pending-row:not(.is-active) .flag { opacity: .5; }
+.pending-row:not(.is-active) .bone { animation: none; background: var(--bone); opacity: .6; }
+
 .delta { display: grid; grid-template-columns: 1fr 68px; align-items: center; gap: 10px; }
 .delta-track { position: relative; height: 56px; }
 .delta-track::before { content: ''; position: absolute; inset: 0 auto 0 50%; border-left: 1px solid var(--line-strong); }
@@ -204,6 +225,9 @@ a:hover { text-decoration-color: currentColor; }
 .detail-image { display: grid; place-items: center; height: 190px; margin-bottom: 16px; border-radius: 4px; background: #fff; border: 1px solid var(--line); }
 .detail-image[hidden] { display: none; }
 .detail-image img { max-width: 86%; max-height: 166px; object-fit: contain; }
+.detail-image.is-loading { background: none; border: 0; }
+.detail-image.is-loading .bone { width: 100%; height: 100%; }
+.detail > .bone { display: block; margin: 12px 0; }
 .detail-place { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; }
 .detail-title { margin-top: 6px; font-size: 1rem; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .detail-price { display: flex; align-items: baseline; gap: 10px; margin: 10px 0 14px; font-size: 1.5rem; font-weight: 600; letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
@@ -226,7 +250,8 @@ a:hover { text-decoration-color: currentColor; }
 .source { display: flex; align-items: center; gap: 12px; min-height: 50px; border-top: 1px solid var(--line); }
 .source-text { flex: 1; min-width: 0; line-height: 1.3; }
 .source-name { display: block; font-weight: 500; }
-.source-state { color: var(--muted); font-size: .87rem; }
+.source-state { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: .87rem; }
+.source-state .spinner { width: 11px; height: 11px; border-width: 1.5px; }
 .source.is-ok .source-state { color: var(--cheaper); }
 .source.is-busy .source-state { color: var(--busy); }
 .source.is-partial .source-state { color: var(--partial); }
@@ -268,5 +293,5 @@ a:hover { text-decoration-color: currentColor; }
   .search.is-large .search-field { flex: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }

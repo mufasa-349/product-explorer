@@ -32,7 +32,7 @@ export default function StoreStatus({ catalog, states, result }) {
               <Flag code={site.country} />
               <span className="source-text">
                 <span className="source-name">{site.label}</span>
-                <span className="source-state">{text}</span>
+                <span className="source-state">{tone === 'busy' && <span className="spinner" aria-hidden="true" />}{text}</span>
               </span>
               {needsLink && <a href={state.searchUrl} target="_blank" rel="noreferrer" aria-label={`${site.label} sitesinde ara`}>Sitede ara</a>}
             </li>

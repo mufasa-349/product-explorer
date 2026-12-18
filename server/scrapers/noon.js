@@ -70,7 +70,8 @@ async function searchNoon(query) {
             return;
           }
 
-          const priceElement = element.querySelector('[data-qa="plp-product-box-price"] [class*="sellingPrice"], [data-qa="plp-product-box-price"]');
+          const priceElement = element.querySelector('[data-qa="plp-product-box-price"] [class*="sellingPrice"]')
+            || element.querySelector('[data-qa="plp-product-box-price"]');
 
           let price = '';
           const currency = 'AED';

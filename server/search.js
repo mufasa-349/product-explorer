@@ -27,7 +27,7 @@ function toOffer(product, query, rates) {
   const amount = parseFloat(product.price);
   const currency = (product.currency || '').toUpperCase();
   const hasPrice = amount > 0;
-  const { exact, reason, matchPercent } = classify(query, product.title);
+  const { exact, reason, variant, note, matchPercent } = classify(query, product.title);
   return {
     title: product.title,
     link: product.link,
@@ -38,6 +38,8 @@ function toOffer(product, query, rates) {
     priceTry: hasPrice && rates[currency] ? amount * rates[currency] : null,
     exact,
     reason,
+    variant,
+    note,
     matchPercent
   };
 }
