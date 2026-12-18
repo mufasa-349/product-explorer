@@ -1,4 +1,4 @@
-const puppeteer = require('puppeteer');
+const puppeteer = require('../browser');
 const https = require('https');
 
 const translationCache = new Map();
@@ -81,7 +81,7 @@ async function searchEmag(query) {
       };
 
       productElements.forEach((element) => {
-        if (items.length >= 4) return;
+        if (items.length >= 12) return;
 
         try {
           const titleElement = element.querySelector('.card-v2-title, .card-v2-title-wrapper a');

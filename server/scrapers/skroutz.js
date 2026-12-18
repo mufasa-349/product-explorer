@@ -1,4 +1,4 @@
-const puppeteer = require('puppeteer');
+const puppeteer = require('../browser');
 
 async function searchSkroutz(query) {
   let browser;
@@ -13,7 +13,7 @@ async function searchSkroutz(query) {
     const page = await browser.newPage();
     await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
 
-    const searchUrl = `https://www.skroutz.gr/c/87/eksoterikoi-sklhroi-diskoi/m/28/Samsung.html?keyphrase=${encodeURIComponent(query)}`;
+    const searchUrl = `https://www.skroutz.gr/search?keyphrase=${encodeURIComponent(query)}`;
     console.log(`[SKROUTZ] Arama sayfasına gidiliyor: ${searchUrl}`);
 
     await page.goto(searchUrl, {
@@ -26,13 +26,13 @@ async function searchSkroutz(query) {
     console.log(`[SKROUTZ] Ürün elementleri aranıyor...`);
     const products = await page.evaluate((searchQuery) => {
       const items = [];
-      const productElements = document.querySelectorAll('li[data-testid="sku-card"]');
+      const productElements = document.querySelectorAll('li[data-testid^="sku-card"]');
 
       const normalizedQuery = searchQuery.toLowerCase().trim().replace(/\s+/g, ' ');
       const queryWords = normalizedQuery.split(' ').filter(w => w.length > 0);
 
       productElements.forEach((element) => {
-        if (items.length >= 4) return;
+        if (items.length >= 12) return;
 
         try {
           const titleElement = element.querySelector('[data-e2e-testid="sku-title-link"]');

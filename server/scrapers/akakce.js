@@ -1,4 +1,4 @@
-const puppeteer = require('puppeteer');
+const puppeteer = require('../browser');
 
 async function searchAkakce(query) {
   let browser;
@@ -32,7 +32,7 @@ async function searchAkakce(query) {
       const queryWords = normalizedQuery.split(' ').filter(w => w.length > 0);
 
       productElements.forEach((element) => {
-        if (items.length >= 4) return;
+        if (items.length >= 12) return;
 
         try {
           const titleElement = element.querySelector('h3.pn_v8');

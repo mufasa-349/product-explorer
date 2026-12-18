@@ -1,0 +1,33 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { classify } = require('./match');
+
+const cases = [
+  ['samsung 990 pro 2tb', 'Samsung 990 PRO NVMe M.2 SSD, 2 TB, PCIe 4.0, 7450 MB/s', true],
+  ['samsung 990 pro 2tb', 'Samsung 990 PRO M.2 2000GB PCI Express 4.0 V-NAND MLC', true],
+  ['samsung 990 pro 2tb', 'Samsung Disque SSD Interne 990 Pro, 2 To', true],
+  ['samsung 990 pro 2tb', 'Samsung 990PRO 2TB', true],
+  ['samsung 990 pro 2tb', 'Samsung 990 PRO NVMe M.2 SSD, 1TB, PCIe 4.0', false],
+  ['samsung 990 pro 2tb', 'Samsung 9100 PRO 2TB NVMe M.2 SSD', false],
+  ['samsung 990 pro 2tb', 'Samsung 990 EVO Plus 2TB', false],
+  ['samsung 990 pro 2tb', 'Samsung 990 PRO Series', false],
+  ['samsung 990 pro 2tb', 'Amazon Renewed Samsung 990 PRO 2TB', false],
+  ['samsung 990 pro 2tb', 'Samsung SSD 990 PRO 2TB & T7 Portable SSD 2TB Storage Bundle', false],
+  ['iphone 17 pro 256gb', 'Apple iPhone 17 Pro 256GB: 6.3-inch display', true],
+  ['iphone 17 pro 256gb', 'Apple iPhone 17 Pro, 256 Go', true],
+  ['iphone 17 pro 256gb', 'Apple iPhone 17 Pro Max 256GB', false],
+  ['iphone 17 pro', 'elago Magnetic Silicone Case Compatible with iPhone 17 Pro', false],
+  ['iphone 17 pro', 'iPhone 17 Pro Hülle', false],
+  ['iphone 17 pro', 'Tempered glass for iPhone 17 Pro', false],
+  ['iphone 17', 'Apple iPhone 17 Pro 256GB', false],
+  ['sony wh-1000xm5', 'Sony WH1000XM5 Kablosuz Kulaklık', true],
+  ['sony wh-1000xm5', 'Sony WH-1000XM4', false],
+  ['dyson v15', 'Dyson V15 Detect Kablosuz Süpürge', true]
+];
+
+for (const [query, title, expected] of cases) {
+  test(`"${query}" / "${title}" -> ${expected ? 'birebir' : 'farklı'}`, () => {
+    const result = classify(query, title);
+    assert.strictEqual(result.exact, expected, JSON.stringify(result));
+  });
+}

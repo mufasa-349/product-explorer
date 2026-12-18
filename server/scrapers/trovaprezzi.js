@@ -1,4 +1,4 @@
-const puppeteer = require('puppeteer');
+const puppeteer = require('../browser');
 
 function normalizePrice(text) {
   if (!text) return '';
@@ -50,7 +50,7 @@ async function searchTrovaprezzi(query) {
       const queryWords = normalizedQuery.split(' ').filter(w => w.length > 0);
 
       productElements.forEach((element) => {
-        if (items.length >= 4) return;
+        if (items.length >= 12) return;
 
         try {
           const titleElement = element.querySelector('.item_name, a.item_name');

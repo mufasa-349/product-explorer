@@ -1,4 +1,4 @@
-const puppeteer = require('puppeteer');
+const puppeteer = require('../browser');
 
 async function searchNoon(query) {
   let browser;
@@ -32,7 +32,7 @@ async function searchNoon(query) {
       const queryWords = normalizedQuery.split(' ').filter(w => w.length > 0);
 
       productElements.forEach((element) => {
-        if (items.length >= 4) return;
+        if (items.length >= 12) return;
 
         try {
           const titleElement = element.querySelector('[data-qa="plp-product-box-name"], .ProductDetailsSection-module-scss-module__Y6u1Qq__title');
@@ -70,24 +70,13 @@ async function searchNoon(query) {
             return;
           }
 
-          const priceElement = element.querySelector(
-            '[data-qa="plp-product-box-price"] .Price-module-scss-module__q-4KEG__amount, .Price-module-scss-module__q-4KEG__amount, .Price-module-scss-module__ozJB4G__productPrice'
-          );
-          const currencyElement = element.querySelector(
-            '[data-qa="plp-product-box-price"] .Price-module-scss-module__q-4KEG__currency, .Price-module-scss-module__q-4KEG__currency, .Price-module-scss-module__ozJB4G__currency'
-          );
+          const priceElement = element.querySelector('[data-qa="plp-product-box-price"] [class*="sellingPrice"], [data-qa="plp-product-box-price"]');
 
           let price = '';
-          let currency = 'AED';
+          const currency = 'AED';
           if (priceElement) {
             const priceText = priceElement.textContent || '';
             price = priceText.trim().replace(/[^0-9.]/g, '');
-          }
-          if (currencyElement) {
-            const curText = currencyElement.textContent || '';
-            if (curText && curText.trim()) {
-              currency = curText.trim().toUpperCase();
-            }
           }
 
           const linkElement = element.querySelector('a.PBoxLinkHandler-module-scss-module__WvRpgq__productBoxLink, a');

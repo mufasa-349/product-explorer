@@ -1,4 +1,4 @@
-const puppeteer = require('puppeteer');
+const puppeteer = require('../browser');
 
 async function searchIdealoFR(query) {
   let browser;
@@ -26,20 +26,24 @@ async function searchIdealoFR(query) {
     console.log(`[IDEALO.FR] Ürün elementleri aranıyor...`);
     const products = await page.evaluate((searchQuery) => {
       const items = [];
-      const productElements = document.querySelectorAll(
-        '.sr-resultList__item, .sr-resultList__item_m6xdA, .sr-resultItemTile_B0odU, .sr-resultList__product, .sr-productList__item'
-      );
+      const titleSelector = '[data-testid="product-summary-title"]';
+      // Ürün kartı: içinde tek bir ürün başlığı bulunan en dıştaki öğe
+      const productElements = Array.from(document.querySelectorAll(titleSelector), (title) => {
+        let card = title;
+        while (card.parentElement && card.parentElement.querySelectorAll(titleSelector).length === 1) {
+          card = card.parentElement;
+        }
+        return card;
+      });
 
       const normalizedQuery = searchQuery.toLowerCase().trim().replace(/\s+/g, ' ');
       const queryWords = normalizedQuery.split(' ').filter(w => w.length > 0);
 
       productElements.forEach((element) => {
-        if (items.length >= 4) return;
+        if (items.length >= 12) return;
 
         try {
-          const titleElement = element.querySelector(
-            '.sr-productSummary__title, .sr-productSummary__title a, .sr-productSummary__titleText, .sr-productSummary__title_f5flP, .sr-resultItemLink_YbJS7 a, .sr-resultItemLink_YbJS7 .sr-productSummary__title_f5flP'
-          );
+          const titleElement = element.querySelector(titleSelector);
           let rawTitle = titleElement ? titleElement.textContent.trim() : '';
           if (!rawTitle) return;
           rawTitle = rawTitle.replace(/\s+/g, ' ').trim();
@@ -70,9 +74,7 @@ async function searchIdealoFR(query) {
             ? Math.round((matchedWords.length / queryWords.length) * 100)
             : 0;
 
-          const priceElement = element.querySelector(
-            '.sr-detailedPriceInfo__price_sYVmx, .sr-detailedPriceInfo__price_seller, .sr-detailedPriceInfo__price, .sr-productSummary__price'
-          );
+          const priceElement = element.querySelector('[data-testid="detailed-price-info-price"]');
           let price = '';
           if (priceElement) {
             const priceText = priceElement.textContent || '';
@@ -101,7 +103,7 @@ async function searchIdealoFR(query) {
             }
           }
 
-          const linkElement = element.querySelector('.sr-resultItemLink_YbJS7 a, a');
+          const linkElement = element.querySelector('a[href]');
           let link = '';
           if (linkElement) {
             const href = linkElement.getAttribute('href') || '';

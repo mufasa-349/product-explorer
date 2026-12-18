@@ -1,0 +1,31 @@
+import Flag from './Flag.jsx';
+import { OfferList } from './Offers.jsx';
+import { money, percent } from './format.js';
+
+export default function CountryDetail({ row, show, currency }) {
+  const { country, best, offers } = row;
+  const image = best.image || offers.find(offer => offer.image)?.image;
+  return (
+    <div className="detail">
+      {image && (
+        <div className="detail-image" key={image}>
+          <img src={image} alt="" onError={(event) => { event.target.parentElement.hidden = true; }} />
+        </div>
+      )}
+      <p className="detail-place"><Flag code={country.code} /> {country.name}, {best.site.label}</p>
+      <h2 className="detail-title">{best.title}</h2>
+      <p className="detail-price">
+        {show(best.priceTry)}
+        {best.currency !== currency && <small>{money(best.price, best.currency, { exact: true })}</small>}
+      </p>
+      {best.imageSimilarity != null && <p className="detail-place">Referans görsele benzerlik: {percent(best.imageSimilarity / 100)}</p>}
+      <a className="button" href={best.link} target="_blank" rel="noreferrer">{best.site.label} sayfasını aç</a>
+      {offers.length > 1 && (
+        <>
+          <h3>{country.name} içindeki diğer teklifler</h3>
+          <OfferList offers={offers.slice(1)} show={show} currency={currency} />
+        </>
+      )}
+    </div>
+  );
+}

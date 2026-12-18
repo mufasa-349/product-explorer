@@ -1,4 +1,4 @@
-const puppeteer = require('puppeteer');
+const puppeteer = require('../browser');
 
 async function searchEbay(query) {
   let browser;
@@ -41,7 +41,7 @@ async function searchEbay(query) {
       console.log(`[EBAY] Bulunan element sayısı: ${productElements.length}`);
 
       productElements.forEach((element) => {
-        if (nonSponsoredItems.length >= 4 && sponsoredItems.length >= 1) return;
+        if (nonSponsoredItems.length >= 12 && sponsoredItems.length >= 1) return;
 
         try {
           const titleElement = element.querySelector('.s-card__title .su-styled-text.primary, .s-card__title .su-styled-text, .s-card__title');
@@ -79,7 +79,7 @@ async function searchEbay(query) {
             if (isSponsored) {
               if (sponsoredItems.length < 1) sponsoredItems.push(product);
             } else {
-              if (nonSponsoredItems.length < 4) nonSponsoredItems.push(product);
+              if (nonSponsoredItems.length < 12) nonSponsoredItems.push(product);
             }
           }
         } catch (error) {
@@ -105,7 +105,7 @@ async function searchEbay(query) {
         const productElements = document.querySelectorAll('li.s-card[data-listingid], li.s-card[id^="item"]');
 
         productElements.forEach((element) => {
-          if (nonSponsoredItems.length >= 4 && sponsoredItems.length >= 1) return;
+          if (nonSponsoredItems.length >= 12 && sponsoredItems.length >= 1) return;
 
           try {
             const titleElement = element.querySelector('.s-card__title .su-styled-text.primary, .s-card__title .su-styled-text, .s-card__title');
@@ -143,7 +143,7 @@ async function searchEbay(query) {
               if (isSponsored) {
                 if (sponsoredItems.length < 1) sponsoredItems.push(product);
               } else {
-                if (nonSponsoredItems.length < 4) nonSponsoredItems.push(product);
+                if (nonSponsoredItems.length < 12) nonSponsoredItems.push(product);
               }
             }
           } catch (error) {
@@ -158,9 +158,6 @@ async function searchEbay(query) {
       return retryProducts;
     }
 
-    // Debug için tarayıcıyı açık bırak
-    // await browser.close();
-
     if (products.length === 0) {
       console.log(`[EBAY] Ürün bulunamadı`);
       throw new Error('Ürün bulunamadı');
@@ -169,17 +166,14 @@ async function searchEbay(query) {
     console.log(`[EBAY] Arama tamamlandı, ${products.length} ürün döndürülüyor`);
     return products;
   } catch (error) {
-    // Debug için tarayıcıyı açık bırak
-    // if (browser) {
-    //   await browser.close();
-    // }
-    
     // Erişim engeli kontrolü
     if (error.message.includes('timeout') || error.message.includes('Navigation')) {
       throw new Error('Siteye erişilemedi');
     }
     
     throw error;
+  } finally {
+    if (browser) await browser.close();
   }
 }
 
