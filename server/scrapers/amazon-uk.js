@@ -1,137 +1,5 @@
-const puppeteer = require('puppeteer');
-
-async function setDeliveryZip(page, zip) {
-  try {
-    console.log(`[AMAZON.UK] Delivery address butonu aranıyor...`);
-    const locationSelectors = [
-      '#nav-global-location-popover-link',
-      '#nav-global-location-slot',
-      '#glow-ingress-line2',
-      '[data-csa-c-content-id="nav_cs_ap"]',
-      'input[data-action-type="SELECT_LOCATION"]'
-    ];
-    let clicked = false;
-    let foundInFirstPass = false;
-
-    for (const selector of locationSelectors) {
-      try {
-        await page.waitForSelector(selector, { timeout: 5000, visible: true });
-      } catch (e) {
-        // Bu selector görünür değilse sıradakini dene
-      }
-      const el = await page.$(selector);
-      if (el) {
-        foundInFirstPass = true;
-        console.log(`[AMAZON.UK] Delivery address butonu tıklanıyor: ${selector}`);
-        await el.click();
-        clicked = true;
-        break;
-      }
-    }
-
-    if (!foundInFirstPass && !clicked) {
-      console.log(`[AMAZON.UK] 5 sn içinde bulunamadı, sayfa yenileniyor...`);
-      await page.reload({ waitUntil: 'networkidle2', timeout: 30000 });
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      for (const selector of locationSelectors) {
-        try {
-          await page.waitForSelector(selector, { timeout: 5000, visible: true });
-        } catch (e) {
-          // noop
-        }
-        const el = await page.$(selector);
-        if (el) {
-          console.log(`[AMAZON.UK] Delivery address butonu tıklanıyor: ${selector}`);
-          await el.click();
-          clicked = true;
-          break;
-        }
-      }
-    }
-
-    if (!clicked) {
-      console.log(`[AMAZON.UK] Delivery address butonu bulunamadı`);
-      return false;
-    }
-
-    await new Promise(resolve => setTimeout(resolve, 1500));
-
-    const zipInputSelector = '#GLUXZipUpdateInput, input[name="zipCode"], input[id*="Zip"]';
-    const applyButtonSelector = '#GLUXZipUpdate, #GLUXZipUpdate-announce, button[data-action="glow"], button[type="submit"]';
-    const continueButtonSelector = '#GLUXConfirmClose, #GLUXConfirmClose-announce, [data-action="GLUXConfirmAction"] #GLUXConfirmClose, [data-action="GLUXConfirmAction"] #GLUXConfirmClose-announce, button[data-action="confirm"], button[name="glowDoneButton"], #a-autoid-3-announce';
-
-    console.log(`[AMAZON.UK] Posta kodu input'u bekleniyor...`);
-    await page.waitForSelector(zipInputSelector, { timeout: 10000 });
-    const zipInput = await page.$(zipInputSelector);
-
-    if (!zipInput) {
-      console.log(`[AMAZON.UK] Posta kodu input'u bulunamadı`);
-      return false;
-    }
-
-    console.log(`[AMAZON.UK] Posta kodu input'una ${zip} giriliyor...`);
-    await zipInput.click({ clickCount: 3 });
-    await page.keyboard.press('Backspace');
-    await zipInput.type(zip, { delay: 80 });
-    await new Promise(resolve => setTimeout(resolve, 800));
-
-    console.log(`[AMAZON.UK] Apply butonu tıklanıyor...`);
-    const applyBtn = await page.$(applyButtonSelector);
-    if (applyBtn) {
-      await applyBtn.click();
-    } else {
-      console.log(`[AMAZON.UK] Apply butonu bulunamadı`);
-      return false;
-    }
-
-    await new Promise(resolve => setTimeout(resolve, 2000));
-
-    console.log(`[AMAZON.UK] Continue/Close adımı deneniyor...`);
-    let closed = false;
-    try {
-      await page.waitForSelector(continueButtonSelector, { timeout: 6000 });
-      const continueBtn = await page.$(continueButtonSelector);
-      if (continueBtn) {
-        console.log(`[AMAZON.UK] Continue butonu tıklanıyor...`);
-        await continueBtn.click();
-        closed = true;
-        await new Promise(resolve => setTimeout(resolve, 1500));
-      }
-    } catch (e) {
-      console.log(`[AMAZON.UK] Continue butonu görünmedi, alternatif kapanış deneniyor...`);
-    }
-
-    if (!closed) {
-      try {
-        const closeSelector = 'button[aria-label="Close"], [data-action="a-popover-close"]';
-        const closeBtn = await page.$(closeSelector);
-        if (closeBtn) {
-          console.log(`[AMAZON.UK] Pop-up X butonu tıklanıyor...`);
-          await closeBtn.click();
-          closed = true;
-          await new Promise(resolve => setTimeout(resolve, 1200));
-        }
-      } catch (e) {
-        // noop
-      }
-    }
-
-    if (!closed) {
-      console.log(`[AMAZON.UK] Pop-up dışına tıklama deneniyor...`);
-      await page.mouse.click(5, 5);
-      await new Promise(resolve => setTimeout(resolve, 1200));
-    }
-
-    console.log(`[AMAZON.UK] Sayfa yenileniyor...`);
-    await page.reload({ waitUntil: 'networkidle2', timeout: 30000 });
-
-    console.log(`[AMAZON.UK] Delivery address ayarlama denemesi tamamlandı (${zip})`);
-    return true;
-  } catch (e) {
-    console.log(`[AMAZON.UK] Delivery address ayarlama hatası: ${e.message}`);
-    return false;
-  }
-}
+const puppeteer = require('../browser');
+const { openWithAddress, preferCurrency } = require('./amazonAddress');
 
 async function searchAmazonUK(query) {
   let browser;
@@ -146,6 +14,7 @@ async function searchAmazonUK(query) {
 
     const page = await browser.newPage();
     await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+    await preferCurrency(page, 'amazon.co.uk', 'GBP');
 
     const searchUrl = `https://www.amazon.co.uk/s?k=${encodeURIComponent(query)}`;
     console.log(`[AMAZON.UK] Arama sayfasına gidiliyor: ${searchUrl}`);
@@ -155,7 +24,7 @@ async function searchAmazonUK(query) {
       timeout: 30000
     });
 
-    await setDeliveryZip(page, 'SW1A 0AA');
+    await openWithAddress(page, searchUrl, 'SW1A 0AA', 'AMAZON.UK');
 
     try {
       await page.waitForSelector('[data-component-type="s-search-result"]', { timeout: 10000 });
@@ -186,7 +55,7 @@ async function searchAmazonUK(query) {
       const queryWords = normalizedQuery.split(' ').filter(w => w.length > 0);
 
       productElements.forEach((element) => {
-        if (nonSponsoredItems.length >= 4 && sponsoredItems.length >= 1) return;
+        if (nonSponsoredItems.length >= 12 && sponsoredItems.length >= 1) return;
 
         try {
           const brandElement = element.querySelector('[data-cy="title-recipe"] .a-row.a-color-secondary h2 span, h2.a-size-mini span');
@@ -236,6 +105,8 @@ async function searchAmazonUK(query) {
             : 0;
 
           let price = '';
+          let currency = '';
+          const readCurrency = text => (text.includes('£') ? 'GBP' : text.replace(/[0-9.,\s]/g, '').toUpperCase());
           const priceContainer = element.querySelector('[data-cy="price-recipe"]') || element;
           const primaryPriceSelectors = [
             '.a-price .a-offscreen',
@@ -250,6 +121,7 @@ async function searchAmazonUK(query) {
               const extractedPrice = priceText.trim().replace(/[^0-9.]/g, '');
               if (extractedPrice && !isNaN(parseFloat(extractedPrice))) {
                 price = extractedPrice;
+                currency = readCurrency(priceText);
                 break;
               }
             }
@@ -263,6 +135,7 @@ async function searchAmazonUK(query) {
               const extractedPrice = priceText.trim().replace(/[^0-9.]/g, '');
               if (extractedPrice && !isNaN(parseFloat(extractedPrice)) && parseFloat(extractedPrice) > 0) {
                 price = extractedPrice;
+                currency = readCurrency(priceText);
                 break;
               }
             }
@@ -282,8 +155,9 @@ async function searchAmazonUK(query) {
             const product = {
               title,
               price: price || 'Fiyat bulunamadı',
-              currency: 'TRY',
+              currency,
               link,
+              cardText: (element.innerText || "").slice(0, 1500),
               image,
               matchScore,
               matchPercent,
@@ -292,7 +166,7 @@ async function searchAmazonUK(query) {
             if (isSponsored) {
               if (sponsoredItems.length < 1) sponsoredItems.push(product);
             } else {
-              if (nonSponsoredItems.length < 4) nonSponsoredItems.push(product);
+              if (nonSponsoredItems.length < 12) nonSponsoredItems.push(product);
             }
           }
         } catch (error) {

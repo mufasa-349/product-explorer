@@ -1,4 +1,4 @@
-const puppeteer = require('puppeteer');
+const puppeteer = require('../browser');
 
 async function searchTechnopolis(query) {
   let browser;
@@ -32,11 +32,13 @@ async function searchTechnopolis(query) {
       const queryWords = normalizedQuery.split(' ').filter(w => w.length > 0);
 
       productElements.forEach((element) => {
-        if (items.length >= 4) return;
+        if (items.length >= 12) return;
 
         try {
           const titleElement = element.querySelector('.product-box__title-link');
-          const rawTitle = titleElement ? titleElement.textContent.trim() : '';
+          // Kulaklıklarda "HARD CASE" kutudan çıkan kılıfı anlatır, ürün aksesuar değildir
+          const rawTitle = (titleElement ? titleElement.textContent.trim() : '')
+            .replace(/(слушалки.*?)\s+(?:HARD|SOFT) CASE$/i, '$1');
           if (!rawTitle) return;
 
           const normalizedTitle = rawTitle.toLowerCase();
@@ -68,7 +70,8 @@ async function searchTechnopolis(query) {
           let price = '';
           if (euroPriceValue) {
             const priceText = euroPriceValue.textContent || '';
-            const cleaned = priceText.replace(/[^\d.,]/g, '').trim();
+            // Yalnızca ilk tutar; yanındaki vergi notu, satıcı sayısı vb. karışmasın
+            const cleaned = (priceText.replace(/\s/g, '').match(/\d[\d.,]*\d|\d/) || [''])[0];
             if (cleaned) {
               const lastComma = cleaned.lastIndexOf(',');
               const lastDot = cleaned.lastIndexOf('.');
@@ -109,6 +112,7 @@ async function searchTechnopolis(query) {
               price: price || 'Fiyat bulunamadı',
               currency: 'EUR',
               link,
+              cardText: (element.innerText || "").slice(0, 1500),
               image,
               matchScore,
               matchPercent,

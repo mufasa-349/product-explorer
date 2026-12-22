@@ -1,4 +1,4 @@
-const puppeteer = require('puppeteer');
+const puppeteer = require('../browser');
 
 async function searchDigitec(query) {
   let browser;
@@ -32,7 +32,7 @@ async function searchDigitec(query) {
       const queryWords = normalizedQuery.split(' ').filter(w => w.length > 0);
 
       productElements.forEach((element) => {
-        if (items.length >= 4) return;
+        if (items.length >= 12) return;
 
         try {
           const rawTitle = element.getAttribute('aria-label')?.trim() || '';
@@ -69,36 +69,10 @@ async function searchDigitec(query) {
 
           if (!link) return;
 
-          const priceElement = element.closest('article')?.querySelector(
-            '[data-test="product-price"], [data-test="price"], div.yRGTUHk, span.yRGTUHk1'
-          );
-          let price = '';
-          if (priceElement) {
-            const priceText = priceElement.textContent || '';
-            const cleaned = priceText.replace(/[^\d.,]/g, '').trim();
-            if (cleaned) {
-              const lastComma = cleaned.lastIndexOf(',');
-              const lastDot = cleaned.lastIndexOf('.');
-              let normalized = cleaned;
-
-              if (lastComma !== -1 && lastDot !== -1) {
-                if (lastDot > lastComma) {
-                  normalized = cleaned.replace(/,/g, '');
-                } else {
-                  normalized = cleaned.replace(/\./g, '').replace(',', '.');
-                }
-              } else if (lastComma !== -1) {
-                const decimals = cleaned.length - lastComma - 1;
-                if (decimals === 2) {
-                  normalized = cleaned.replace(/\./g, '').replace(',', '.');
-                } else {
-                  normalized = cleaned.replace(/,/g, '');
-                }
-              }
-
-              price = normalized.replace(/[^0-9.]/g, '');
-            }
-          }
+          // Karttaki ilk "CHF 1’299.–" ifadesi satış fiyatı, sonrakiler birim/eski fiyat
+          const cardText = element.closest('article')?.textContent || '';
+          const priceMatch = cardText.match(/CHF\s*(\d[\d'’\u202f ]*(?:\.\d{1,2})?)/);
+          const price = priceMatch ? priceMatch[1].replace(/[^0-9.]/g, '') : '';
 
           const imageElement = element.closest('article')?.querySelector('img');
           const image = imageElement ? (imageElement.getAttribute('src') || imageElement.getAttribute('data-src')) : '';
@@ -108,6 +82,7 @@ async function searchDigitec(query) {
             price: price || 'Fiyat bulunamadı',
             currency: 'CHF',
             link,
+            cardText: (element.innerText || "").slice(0, 1500),
             image,
             matchScore,
             matchPercent,

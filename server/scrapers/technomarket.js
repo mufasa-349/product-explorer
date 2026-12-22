@@ -1,4 +1,4 @@
-const puppeteer = require('puppeteer');
+const puppeteer = require('../browser');
 
 async function searchTechnomarket(query) {
   let browser;
@@ -32,11 +32,13 @@ async function searchTechnomarket(query) {
       const queryWords = normalizedQuery.split(' ').filter(w => w.length > 0);
 
       productElements.forEach((element) => {
-        if (items.length >= 4) return;
+        if (items.length >= 12) return;
 
         try {
-          const titleElement = element.querySelector('a.title .name');
-          const rawTitle = titleElement ? titleElement.textContent.trim() : '';
+          const rawTitle = ['.brand', '.name']
+            .map(part => element.querySelector(`a.title ${part}`)?.textContent.trim())
+            .filter(Boolean)
+            .join(' ');
           if (!rawTitle) return;
 
           const normalizedTitle = rawTitle.toLowerCase();
@@ -64,11 +66,13 @@ async function searchTechnomarket(query) {
             ? Math.round((matchedWords.length / queryWords.length) * 100)
             : 0;
 
-          const priceElement = element.querySelector('.euro_price');
+          // Rozetlerdeki tutar fiyat değil, indirim miktarı
+          const priceElement = Array.from(element.querySelectorAll('.euro_price')).find(el => !el.closest('.badges'));
           let price = '';
           if (priceElement) {
             const priceText = priceElement.textContent || '';
-            const cleaned = priceText.replace(/[^\d.,]/g, '').trim();
+            // Yalnızca ilk tutar; yanındaki vergi notu, satıcı sayısı vb. karışmasın
+            const cleaned = (priceText.replace(/\s/g, '').match(/\d[\d.,]*\d|\d/) || [''])[0];
             if (cleaned) {
               const lastComma = cleaned.lastIndexOf(',');
               const lastDot = cleaned.lastIndexOf('.');
@@ -109,6 +113,7 @@ async function searchTechnomarket(query) {
               price: price || 'Fiyat bulunamadı',
               currency: 'EUR',
               link,
+              cardText: (element.innerText || "").slice(0, 1500),
               image,
               matchScore,
               matchPercent,

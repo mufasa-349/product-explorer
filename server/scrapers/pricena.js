@@ -1,4 +1,4 @@
-const puppeteer = require('puppeteer');
+const puppeteer = require('../browser');
 
 async function searchPricena(query) {
   let browser;
@@ -32,7 +32,7 @@ async function searchPricena(query) {
       const queryWords = normalizedQuery.split(' ').filter(w => w.length > 0);
 
       productElements.forEach((element) => {
-        if (items.length >= 2) return;
+        if (items.length >= 12) return;
 
         try {
           const titleElement = element.querySelector('.caption .name h2 a, .caption .name a, .name h2 a');
@@ -95,6 +95,7 @@ async function searchPricena(query) {
               price: price || 'Fiyat bulunamadı',
               currency,
               link,
+              cardText: (element.innerText || "").slice(0, 1500),
               image,
               matchScore,
               matchPercent,

@@ -1,451 +1,152 @@
 const express = require('express');
 const cors = require('cors');
 const multer = require('multer');
-const Jimp = require('jimp');
 const crypto = require('crypto');
-const { searchAmazon } = require('./scrapers/amazon');
-const { searchAmazonAE } = require('./scrapers/amazon-ae');
-const { searchAmazonDE } = require('./scrapers/amazon-de');
-const { searchAmazonUK } = require('./scrapers/amazon-uk');
-const { searchAmazonFR } = require('./scrapers/amazon-fr');
-const { searchAmazonIT } = require('./scrapers/amazon-it');
-const { searchAmazonNL } = require('./scrapers/amazon-nl');
-const { searchAmazonES } = require('./scrapers/amazon-es');
-const { searchTrovaprezzi } = require('./scrapers/trovaprezzi');
-const { searchEbay } = require('./scrapers/ebay');
-const { searchIdealo } = require('./scrapers/idealo');
-const { searchIdealoFR } = require('./scrapers/idealo-fr');
-const { searchNoon } = require('./scrapers/noon');
-const { searchPricena } = require('./scrapers/pricena');
-const { searchEmag } = require('./scrapers/emag');
-const { searchEmagRO } = require('./scrapers/emag-ro');
-const { searchToppreise } = require('./scrapers/toppreise');
-const { searchDigitec } = require('./scrapers/digitec');
-const { searchPazaruvaj } = require('./scrapers/pazaruvaj');
-const { searchTechnomarket } = require('./scrapers/technomarket');
-const { searchTechnopolis } = require('./scrapers/technopolis');
-const { searchSkroutz } = require('./scrapers/skroutz');
-const { searchAkakce } = require('./scrapers/akakce');
+const { COUNTRIES, SITES } = require('./sites');
+const { getRates } = require('./rates');
+const { runSearch } = require('./search');
+const { hasWorker, isWorkerAvailable, streamFromWorker } = require('./worker');
 
 const app = express();
 const PORT = process.env.PORT || 5001;
-const AED_TO_USD_RATE = parseFloat(process.env.AED_TO_USD_RATE) || 0.2723;
-const EUR_TO_TRY_RATE = parseFloat(process.env.EUR_TO_TRY_RATE) || 51.0;
-const USD_TO_TRY_RATE = parseFloat(process.env.USD_TO_TRY_RATE) || 44.0;
-const CHF_TO_TRY_RATE = parseFloat(process.env.CHF_TO_TRY_RATE) || 53.8;
-const RON_TO_TRY_RATE = parseFloat(process.env.RON_TO_TRY_RATE) || 9.9;
+const HOST = process.env.HOST || '127.0.0.1';
+const IMAGE_TTL_MS = 10 * 60 * 1000;
+const MAX_QUERY_LENGTH = 200;
 
-// CORS ayarları
-app.use(cors({
-  origin: 'http://localhost:3000',
-  credentials: true,
-  methods: ['GET', 'POST', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
-}));
-
-// OPTIONS request'leri için özel handler
-app.options('*', cors());
-
-app.use(express.json());
+app.use(cors({ origin: 'http://localhost:3000' }));
 
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 }
 });
+
 const imageStore = new Map();
-const IMAGE_TTL_MS = 10 * 60 * 1000;
 
-const putImageBuffer = (buffer) => {
+function putImage(buffer) {
+  const now = Date.now();
+  for (const [token, entry] of imageStore) {
+    if (now > entry.expiresAt) imageStore.delete(token);
+  }
   const token = crypto.randomUUID();
-  imageStore.set(token, { buffer, expiresAt: Date.now() + IMAGE_TTL_MS });
+  imageStore.set(token, { buffer, expiresAt: now + IMAGE_TTL_MS });
   return token;
-};
+}
 
-const takeImageBuffer = (token) => {
-  if (!token) return null;
+function takeImage(token) {
   const entry = imageStore.get(token);
-  if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
-    imageStore.delete(token);
-    return null;
-  }
   imageStore.delete(token);
-  return entry.buffer;
-};
+  return entry && Date.now() <= entry.expiresAt ? entry.buffer : null;
+}
 
-async function computeImageHash(buffer) {
-  const image = await Jimp.read(buffer);
-  image.resize(8, 8).grayscale();
-  const pixels = [];
-  for (let y = 0; y < 8; y++) {
-    for (let x = 0; x < 8; x++) {
-      const { r } = Jimp.intToRGBA(image.getPixelColor(x, y));
-      pixels.push(r);
-    }
+app.get('/api/sites', (req, res) => {
+  res.json({
+    countries: Object.entries(COUNTRIES).map(([code, name]) => ({ code, name })),
+    sites: SITES.map(({ id, label, country }) => ({ id, label, country }))
+  });
+});
+
+app.post('/api/image', upload.single('image'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Görsel bulunamadı' });
+  res.json({ token: putImage(req.file.buffer) });
+});
+
+// Her site bittikçe sonucu gönderir. İstemci bağlantıyı kapatırsa arama durur.
+app.get('/api/search', async (req, res) => {
+  const query = String(req.query.q || '').trim().slice(0, MAX_QUERY_LENGTH);
+  const ids = new Set(String(req.query.sites || '').split(','));
+  const sites = SITES.filter(site => ids.has(site.id));
+  if (!query || !sites.length) {
+    return res.status(400).json({ error: 'Ürün adı ve en az bir mağaza gerekli' });
   }
-  const avg = pixels.reduce((sum, val) => sum + val, 0) / pixels.length;
-  return pixels.map(val => (val >= avg ? '1' : '0')).join('');
-}
 
-function hammingDistance(hashA, hashB) {
-  if (!hashA || !hashB || hashA.length !== hashB.length) return null;
-  let diff = 0;
-  for (let i = 0; i < hashA.length; i++) {
-    if (hashA[i] !== hashB[i]) diff += 1;
-  }
-  return diff;
-}
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache, no-transform',
+    Connection: 'keep-alive'
+  });
+  const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 
-async function fetchImageBuffer(url) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error('Image fetch failed');
-  const arrayBuffer = await response.arrayBuffer();
-  return Buffer.from(arrayBuffer);
-}
+  const controller = new AbortController();
+  res.on('close', () => controller.abort());
 
-async function addImageSimilarity(allProducts, inputImageBuffer) {
-  if (!inputImageBuffer) return;
-  const inputHash = await computeImageHash(inputImageBuffer);
-  await Promise.all(allProducts.map(async (product) => {
-    if (!product.image) return;
-    try {
-      const imageBuffer = await fetchImageBuffer(product.image);
-      const productHash = await computeImageHash(imageBuffer);
-      const distance = hammingDistance(inputHash, productHash);
-      if (distance !== null) {
-        const similarity = Math.round((1 - distance / inputHash.length) * 100);
-        product.imageSimilarity = similarity;
-      }
-    } catch (e) {
-      // Görsel alınamazsa skor ekleme
-    }
-  }));
-}
+  const imageBuffer = req.query.image ? takeImage(String(req.query.image)) : null;
 
-async function runSearch(query, sites, options = {}) {
-  const logs = [];
-  const progress = {
-    visited: 0,
-    total: sites.length,
-    products: 0
-  };
-  const onLog = options.onLog || ((message) => logs.push(message));
-  const onProgress = options.onProgress || ((data) => Object.assign(progress, data));
-  const SITE_TIMEOUT_MS = 25000;
-
-  const withTimeout = (promise, site) => {
-    let timeoutId;
-    const timeoutPromise = new Promise((_, reject) => {
-      timeoutId = setTimeout(() => {
-        reject(new Error(`${site} timeout oldu, atlanıyor`));
-      }, SITE_TIMEOUT_MS);
+  try {
+    const [useWorker, rates] = await Promise.all([isWorkerAvailable(), getRates()]);
+    const encoded = encodeURIComponent(query);
+    send('start', {
+      query,
+      rates,
+      fallback: hasWorker && !useWorker,
+      sites: sites.map(site => ({ id: site.id, searchUrl: site.url(encoded) }))
     });
-    return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timeoutId));
-  };
 
-  const results = [];
-
-  for (const site of sites) {
-    try {
-      onLog(`[${site.toUpperCase()}] Arama başlatılıyor`);
-      let siteResults = [];
-      if (site === 'amazon') {
-        siteResults = await withTimeout(searchAmazon(query), site);
-      } else if (site === 'amazon_ae') {
-        siteResults = await withTimeout(searchAmazonAE(query), site);
-      } else if (site === 'amazon_de') {
-        siteResults = await withTimeout(searchAmazonDE(query), site);
-      } else if (site === 'amazon_uk') {
-        siteResults = await withTimeout(searchAmazonUK(query), site);
-      } else if (site === 'amazon_fr') {
-        siteResults = await withTimeout(searchAmazonFR(query), site);
-      } else if (site === 'amazon_it') {
-        siteResults = await withTimeout(searchAmazonIT(query), site);
-      } else if (site === 'amazon_nl') {
-        siteResults = await withTimeout(searchAmazonNL(query), site);
-      } else if (site === 'amazon_es') {
-        siteResults = await withTimeout(searchAmazonES(query), site);
-      } else if (site === 'trovaprezzi') {
-        siteResults = await withTimeout(searchTrovaprezzi(query), site);
-      } else if (site === 'idealo') {
-        siteResults = await withTimeout(searchIdealo(query), site);
-      } else if (site === 'idealo_fr') {
-        siteResults = await withTimeout(searchIdealoFR(query), site);
-      } else if (site === 'noon') {
-        siteResults = await withTimeout(searchNoon(query), site);
-      } else if (site === 'pricena') {
-        siteResults = await withTimeout(searchPricena(query), site);
-      } else if (site === 'emag') {
-        siteResults = await withTimeout(searchEmag(query), site);
-      } else if (site === 'emag_ro') {
-        siteResults = await withTimeout(searchEmagRO(query), site);
-      } else if (site === 'toppreise') {
-        siteResults = await withTimeout(searchToppreise(query), site);
-      } else if (site === 'digitec') {
-        siteResults = await withTimeout(searchDigitec(query), site);
-      } else if (site === 'pazaruvaj') {
-        siteResults = await withTimeout(searchPazaruvaj(query), site);
-      } else if (site === 'technomarket') {
-        siteResults = await withTimeout(searchTechnomarket(query), site);
-      } else if (site === 'technopolis') {
-        siteResults = await withTimeout(searchTechnopolis(query), site);
-      } else if (site === 'skroutz') {
-        siteResults = await withTimeout(searchSkroutz(query), site);
-      } else if (site === 'akakce') {
-        siteResults = await withTimeout(searchAkakce(query), site);
-      } else if (site === 'ebay') {
-        siteResults = await withTimeout(searchEbay(query), site);
-      }
-
-      results.push({
-        site,
-        products: siteResults,
-        success: true
+    let imageWarning = null;
+    const searchHere = async (list) => {
+      const outcome = await runSearch({
+        query,
+        sites: list,
+        rates: rates.rates,
+        imageBuffer,
+        signal: controller.signal,
+        onStart: site => send('site-start', { site: site.id }),
+        onResult: result => send('site-result', result)
       });
-      onLog(`[${site.toUpperCase()}] ${siteResults.length} ürün bulundu`);
-    } catch (error) {
-      results.push({
-        site,
-        products: [],
-        success: false,
-        error: error.message
-      });
-      onLog(`[${site.toUpperCase()}] Hata: ${error.message}`);
-    }
-
-    progress.visited += 1;
-    progress.products = results.reduce((sum, result) => sum + (result.products?.length || 0), 0);
-    onProgress({ ...progress });
-  }
-
-  // Tüm ürünleri birleştir ve fiyatına göre sırala
-  const allProducts = [];
-  results.forEach(result => {
-    if (result.success && result.products) {
-      result.products.forEach(product => {
-        let normalizedProduct = { ...product };
-        if (product.currency && product.currency.toUpperCase() === 'AED') {
-          const basePrice = parseFloat(product.price);
-          if (!isNaN(basePrice)) {
-            const usdPrice = basePrice * AED_TO_USD_RATE;
-            normalizedProduct = {
-              ...product,
-              price: usdPrice.toFixed(2),
-              currency: 'USD',
-              originalPrice: product.price,
-              originalCurrency: product.currency
-            };
+      imageWarning = outcome.imageWarning || imageWarning;
+    };
+    const searchOnWorker = async (list) => {
+      const remaining = new Set(list);
+      try {
+        await streamFromWorker({
+          query,
+          siteIds: list.map(site => site.id),
+          imageBuffer,
+          signal: controller.signal,
+          onEvent: (event, data) => {
+            if (event === 'site-start' || event === 'site-result') send(event, data);
+            if (event === 'site-result') remaining.delete(list.find(site => site.id === data.site));
+            if (event === 'done') imageWarning = data.imageWarning || imageWarning;
           }
-        } else if (product.currency && product.currency.toUpperCase() === 'EUR') {
-          const basePrice = parseFloat(product.price);
-          if (!isNaN(basePrice)) {
-            const tryPrice = Math.ceil((basePrice * EUR_TO_TRY_RATE) / 100) * 100;
-            normalizedProduct = {
-              ...product,
-              price: tryPrice.toFixed(0),
-              currency: 'TRY',
-              originalPrice: product.price,
-              originalCurrency: product.currency
-            };
-          }
-        } else if (product.currency && product.currency.toUpperCase() === 'CHF') {
-          const basePrice = parseFloat(product.price);
-          if (!isNaN(basePrice)) {
-            const tryPrice = Math.ceil((basePrice * CHF_TO_TRY_RATE) / 100) * 100;
-            normalizedProduct = {
-              ...product,
-              price: tryPrice.toFixed(0),
-              currency: 'TRY',
-              originalPrice: product.price,
-              originalCurrency: product.currency
-            };
-          }
-        } else if (product.currency && product.currency.toUpperCase() === 'RON') {
-          const basePrice = parseFloat(product.price);
-          if (!isNaN(basePrice)) {
-            const tryPrice = Math.ceil((basePrice * RON_TO_TRY_RATE) / 100) * 100;
-            normalizedProduct = {
-              ...product,
-              price: tryPrice.toFixed(0),
-              currency: 'TRY',
-              originalPrice: product.price,
-              originalCurrency: product.currency
-            };
-          }
-        }
-        if (normalizedProduct.currency && normalizedProduct.currency.toUpperCase() === 'USD') {
-          const usdBase = parseFloat(normalizedProduct.price);
-          if (!isNaN(usdBase)) {
-            const tryPrice = Math.ceil((usdBase * USD_TO_TRY_RATE) / 100) * 100;
-            normalizedProduct = {
-              ...normalizedProduct,
-              price: tryPrice.toFixed(0),
-              currency: 'TRY',
-              originalPrice: normalizedProduct.originalPrice || normalizedProduct.price,
-              originalCurrency: normalizedProduct.originalCurrency || 'USD',
-              usdPrice: usdBase.toFixed(2)
-            };
-          }
-        }
-        allProducts.push({
-          ...normalizedProduct,
-          site: result.site
         });
-      });
-    }
-  });
+      } catch (error) {
+        if (!controller.signal.aborted) console.error(`[WORKER] ${error.message}`);
+      }
+      // Bağlantı yarıda koparsa kalanları bu sunucu tamamlar
+      if (remaining.size && !controller.signal.aborted) {
+        send('fallback', {});
+        await searchHere([...remaining]);
+      }
+    };
 
-  let imageWarning = null;
-  if (options.imageBuffer) {
-    try {
-      await addImageSimilarity(allProducts, options.imageBuffer);
-    } catch (e) {
-      imageWarning = 'Görsel formatı uyumlu değil, sonuçlar etkilenmedi.';
-    }
-  }
-
-  // Önce görsel benzerliği, sonra marka eşleşmesi, kapasite/ifade eşleşmesi, yakınsa ucuz olan öne gelsin
-  const normalizedQuery = (query || '').toLowerCase().trim().replace(/\s+/g, ' ');
-  const brandToken = normalizedQuery ? normalizedQuery.split(' ')[0] : null;
-  const capacityMatch = normalizedQuery.match(/(\d+)\s*tb/);
-  const capacityToken = capacityMatch ? `${capacityMatch[1]}tb` : null;
-
-  allProducts.sort((a, b) => {
-    const matchA = typeof a.matchPercent === 'number' ? a.matchPercent : 0;
-    const matchB = typeof b.matchPercent === 'number' ? b.matchPercent : 0;
-    const scoreA = typeof a.matchScore === 'number' ? a.matchScore : 0;
-    const scoreB = typeof b.matchScore === 'number' ? b.matchScore : 0;
-    const priceA = parseFloat(a.price) || Infinity;
-    const priceB = parseFloat(b.price) || Infinity;
-
-    const titleA = (a.title || '').toLowerCase().replace(/\s+/g, ' ');
-    const titleB = (b.title || '').toLowerCase().replace(/\s+/g, ' ');
-    const titleANormalized = titleA.replace(/\s+/g, '');
-    const titleBNormalized = titleB.replace(/\s+/g, '');
-
-    const brandMatchA = brandToken ? titleA.startsWith(brandToken) || titleA.includes(`${brandToken} `) : false;
-    const brandMatchB = brandToken ? titleB.startsWith(brandToken) || titleB.includes(`${brandToken} `) : false;
-
-    const exactPhraseA = normalizedQuery && titleA.includes(normalizedQuery);
-    const exactPhraseB = normalizedQuery && titleB.includes(normalizedQuery);
-
-    const capacityMatchA = capacityToken
-      ? (titleANormalized.includes(capacityToken) || titleA.includes(capacityToken.replace('tb', ' tb')))
-      : false;
-    const capacityMatchB = capacityToken
-      ? (titleBNormalized.includes(capacityToken) || titleB.includes(capacityToken.replace('tb', ' tb')))
-      : false;
-
-    const sponsoredA = Boolean(a.isSponsored);
-    const sponsoredB = Boolean(b.isSponsored);
-    const imageScoreA = typeof a.imageSimilarity === 'number' ? a.imageSimilarity : null;
-    const imageScoreB = typeof b.imageSimilarity === 'number' ? b.imageSimilarity : null;
-
-    if (sponsoredA !== sponsoredB) return sponsoredA ? 1 : -1;
-    if (imageScoreA !== null || imageScoreB !== null) {
-      const scoreAVal = imageScoreA ?? -1;
-      const scoreBVal = imageScoreB ?? -1;
-      if (scoreAVal !== scoreBVal) return scoreBVal - scoreAVal;
-    }
-    if (brandMatchA !== brandMatchB) return brandMatchA ? -1 : 1;
-    if (capacityMatchA !== capacityMatchB) return capacityMatchA ? -1 : 1;
-    if (exactPhraseA !== exactPhraseB) return exactPhraseA ? -1 : 1;
-
-    const diff = Math.abs(matchA - matchB);
-    if (diff <= 5 && priceA !== priceB) {
-      return priceA - priceB;
-    }
-
-    if (matchA !== matchB) return matchB - matchA;
-    if (scoreA !== scoreB) return scoreB - scoreA;
-    return priceA - priceB;
-  });
-
-  return {
-    query,
-    results,
-    sortedProducts: allProducts,
-    imageWarning,
-    logs,
-    progress
-  };
-}
-
-app.post('/api/search', upload.single('image'), async (req, res) => {
-  try {
-    const rawQuery = req.body.query;
-    const rawSites = req.body.sites;
-    const query = typeof rawQuery === 'string' ? rawQuery : '';
-    const sites = typeof rawSites === 'string' ? JSON.parse(rawSites) : rawSites;
-
-    if (!query || !sites || sites.length === 0) {
-      return res.status(400).json({ error: 'Query ve en az bir site seçilmelidir' });
-    }
-
-    const searchResult = await runSearch(query, sites, {
-      imageBuffer: req.file?.buffer
-    });
-
-    res.json(searchResult);
+    const workerSites = useWorker ? sites.filter(site => site.runOn !== 'server') : [];
+    const localSites = sites.filter(site => !workerSites.includes(site));
+    await Promise.all([
+      workerSites.length ? searchOnWorker(workerSites) : null,
+      localSites.length ? searchHere(localSites) : null
+    ]);
+    if (!controller.signal.aborted) send('done', { imageWarning });
   } catch (error) {
-    res.status(500).json({ error: 'Sunucu hatası: ' + error.message });
+    if (!controller.signal.aborted) {
+      console.error(error);
+      send('failed', { error: 'Arama yarıda kesildi, tekrar deneyin' });
+    }
   }
+  res.end();
 });
 
-app.post('/api/image/upload', upload.single('image'), async (req, res) => {
-  try {
-    if (!req.file?.buffer) {
-      return res.status(400).json({ error: 'Görsel bulunamadı' });
-    }
-    const token = putImageBuffer(req.file.buffer);
-    res.json({ token });
-  } catch (error) {
-    res.status(500).json({ error: 'Sunucu hatası: ' + error.message });
+app.use((error, req, res, next) => {
+  if (error instanceof multer.MulterError) {
+    return res.status(400).json({ error: error.code === 'LIMIT_FILE_SIZE' ? 'Görsel 5 MB sınırını aşıyor' : 'Görsel yüklenemedi' });
   }
+  next(error);
 });
 
-app.get('/api/search/stream', async (req, res) => {
-  const query = typeof req.query.query === 'string' ? req.query.query : '';
-  const sites = req.query.sites ? JSON.parse(req.query.sites) : [];
-  const imageToken = typeof req.query.imageToken === 'string' ? req.query.imageToken : '';
-
-  if (!query || !sites || sites.length === 0) {
-    return res.status(400).json({ error: 'Query ve en az bir site seçilmelidir' });
-  }
-
-  res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('Connection', 'keep-alive');
-  res.flushHeaders();
-
-  const sendEvent = (event, data) => {
-    res.write(`event: ${event}\n`);
-    res.write(`data: ${JSON.stringify(data)}\n\n`);
-  };
-
-  try {
-    const imageBuffer = takeImageBuffer(imageToken);
-    const searchResult = await runSearch(query, sites, {
-      onLog: (message) => sendEvent('log', { message }),
-      onProgress: (progress) => sendEvent('progress', progress),
-      imageBuffer
-    });
-
-    sendEvent('done', searchResult);
-    res.end();
-  } catch (error) {
-    sendEvent('error', { message: error.message });
-    res.end();
-  }
-});
-
-app.listen(PORT, () => {
+app.listen(PORT, HOST, () => {
   console.log(`Server ${PORT} portunda çalışıyor`);
 }).on('error', (err) => {
   if (err.code === 'EADDRINUSE') {
     console.error(`Port ${PORT} zaten kullanımda. Lütfen başka bir port kullanın veya mevcut process'i durdurun.`);
     process.exit(1);
-  } else {
-    throw err;
   }
+  throw err;
 });
