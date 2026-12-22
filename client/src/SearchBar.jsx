@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 
+// Düğme basılınca yerinde değiştiği için çift dokunuş, durdurulan aramayı yeniden başlatırdı.
+const DOUBLE_TAP_MS = 600;
+
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round' };
 
 export default function SearchBar({ large, query, onQuery, image, onImage, searching, canSearch, onSubmit, onStop }) {
   const fileInput = useRef(null);
+  const toggledAt = useRef(-Infinity);
   const [preview, setPreview] = useState(null);
 
   useEffect(() => {
@@ -15,6 +19,13 @@ export default function SearchBar({ large, query, onQuery, image, onImage, searc
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [image]);
+
+  const toggle = (action) => {
+    const now = performance.now();
+    if (now - toggledAt.current < DOUBLE_TAP_MS) return;
+    toggledAt.current = now;
+    action();
+  };
 
   const pasteImage = (event) => {
     const item = [...event.clipboardData.items].find(entry => entry.type.startsWith('image/'));
@@ -31,7 +42,7 @@ export default function SearchBar({ large, query, onQuery, image, onImage, searc
       role="search"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!searching) onSubmit();
+        if (!searching) toggle(onSubmit);
       }}
     >
       <div className="search-field">
@@ -69,9 +80,10 @@ export default function SearchBar({ large, query, onQuery, image, onImage, searc
           }}
         />
       </div>
+      {/* key olmadan React aynı düğmeyi "submit" yapar ve durduran dokunuş formu da gönderir */}
       {searching
-        ? <button type="button" className="button is-quiet" onClick={onStop}>Durdur</button>
-        : <button type="submit" className="button" disabled={!canSearch}>Karşılaştır</button>}
+        ? <button key="stop" type="button" className="button is-quiet" onClick={() => toggle(onStop)}>Durdur</button>
+        : <button key="submit" type="submit" className="button" disabled={!canSearch}>Karşılaştır</button>}
     </form>
   );
 }

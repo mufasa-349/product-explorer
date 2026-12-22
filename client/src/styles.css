@@ -54,6 +54,8 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+/* Açık satırı yerinde tutma işi useRowPointer'da; tarayıcı ayrıca kaydırmasın */
+html { overflow-anchor: none; }
 body, h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
 ul { list-style: none; }
 button, input { font: inherit; color: inherit; }
@@ -116,7 +118,7 @@ a:hover { text-decoration-color: currentColor; }
 .segmented button { border: 0; border-radius: 4px; background: none; padding: 0 11px; color: var(--muted); font-size: .9rem; font-weight: 500; }
 .segmented button[aria-pressed='true'] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .18); }
 
-.search { display: flex; gap: 8px; }
+.search { display: flex; gap: 8px; min-width: 0; }
 .search-field { flex: 1; min-width: 0; display: flex; align-items: center; height: 38px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); }
 .search-field:focus-within { border-color: var(--busy); box-shadow: 0 0 0 3px color-mix(in srgb, var(--busy) 22%, transparent); }
 .search-icon { width: 18px; height: 18px; margin-left: 12px; flex: none; color: var(--muted); }
@@ -185,7 +187,7 @@ a:hover { text-decoration-color: currentColor; }
 .prices th, .prices td { padding: 0 14px; text-align: left; font-weight: 400; }
 .prices .is-number { text-align: right; }
 .prices thead th { height: 38px; color: var(--muted); font-size: .87rem; font-weight: 500; border-bottom: 1px solid var(--line); background: var(--sunken); }
-.prices thead th:first-child { width: 205px; border-top-left-radius: var(--radius); }
+.prices thead th:first-child { width: 235px; border-top-left-radius: var(--radius); }
 .prices thead th:last-child { width: 118px; border-top-right-radius: var(--radius); }
 .prices thead .col-delta { width: 236px; }
 .prices thead .col-local { width: 128px; }
@@ -205,8 +207,6 @@ a:hover { text-decoration-color: currentColor; }
 .prices .row-price { font-size: 1.07rem; font-weight: 600; }
 .row-delta { display: none; }
 
-.prices tbody .pending-row:hover { background: none; }
-.pending-row .row-button::after { content: none; }
 .pending-row.is-active .row-store { color: var(--busy); }
 .pending-row:not(.is-active) { color: var(--muted); }
 .pending-row:not(.is-active) .flag { opacity: .5; }
@@ -232,7 +232,10 @@ a:hover { text-decoration-color: currentColor; }
 .detail-title { margin-top: 6px; font-size: 1rem; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .detail-price { display: flex; align-items: baseline; gap: 10px; margin: 10px 0 14px; font-size: 1.5rem; font-weight: 600; letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
 .detail-price small { color: var(--muted); font-size: .93rem; font-weight: 400; letter-spacing: 0; }
+.detail-delivery { margin: -6px 0 14px; font-size: .93rem; }
 .detail .button { width: 100%; }
+.detail-reject { display: block; margin: 12px auto 0; font-size: .9rem; }
+.notice .link { margin-left: 10px; color: inherit; }
 .detail h3 { margin: 22px 0 2px; font-size: .93rem; font-weight: 600; }
 
 .offers li + li { border-top: 1px solid var(--line); }

@@ -180,6 +180,7 @@ async function searchAmazonNL(query) {
               price: price || 'Fiyat bulunamadı',
               currency,
               link,
+              cardText: (element.innerText || "").slice(0, 1500),
               image,
               matchScore,
               matchPercent,

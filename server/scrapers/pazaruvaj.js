@@ -110,6 +110,7 @@ async function searchPazaruvaj(query) {
               price: price || 'Fiyat bulunamadı',
               currency: 'EUR',
               link,
+              cardText: (element.innerText || "").slice(0, 1500),
               image,
               matchScore,
               matchPercent,

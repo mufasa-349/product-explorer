@@ -101,6 +101,7 @@ async function searchEmagRO(query) {
               price: price || 'Fiyat bulunamadı',
               currency: 'RON',
               link,
+              cardText: (element.innerText || "").slice(0, 1500),
               image,
               matchScore,
               matchPercent,

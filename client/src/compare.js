@@ -3,6 +3,8 @@ const HOME = 'TR';
 // aksesuar, taksit tutarı ya da sahte ilandır; "en ucuz" seçilmezler.
 const SUSPICIOUS_RATIO = 0.4;
 const MIN_PRICES_FOR_CHECK = 4;
+// Ortanca mağaza başına alınır; tek mağazanın onlarca ilanı onu kendi seviyesine çekmesin.
+const MIN_STORES_FOR_CHECK = 3;
 const MIN_SIMILAR_MATCH = 50;
 
 function median(values) {
@@ -23,12 +25,39 @@ function findSoldAs(offers, finished) {
   return top && (finished || top[1].size >= 2) ? top[0] : null;
 }
 
-export function compare(siteStates, catalog, finished) {
+// Sözcük listelerinin bilmediği yan ürünleri yakalar: modelden sonra aynı sözcüğü
+// taşıyan ilanlar ("... Pod") topluca diğerlerinden çok ucuzsa başka bir üründür.
+const ODD_GROUP_RATIO = 0.6;
+
+function findOddHeads(offers) {
+  const groups = new Map();
+  offers.filter(offer => offer.head).forEach((offer) => {
+    groups.set(offer.head, [...(groups.get(offer.head) || []), offer.priceTry]);
+  });
+  const odd = new Set();
+  groups.forEach((prices, head) => {
+    const others = offers.filter(offer => offer.head !== head).map(offer => offer.priceTry);
+    const isMinority = prices.length < others.length;
+    if (isMinority && others.length >= MIN_PRICES_FOR_CHECK && median(prices) < median(others) * ODD_GROUP_RATIO) odd.add(head);
+  });
+  return odd;
+}
+
+export function offerKey(offer) {
+  return `${offer.site.id}|${offer.title}`;
+}
+
+export function compare(siteStates, catalog, finished, rejected = new Set()) {
   const all = catalog.sites.flatMap(site => (siteStates[site.id]?.offers || []).map(offer => ({ ...offer, site })));
   const soldAs = findSoldAs(all, finished);
   const isMatch = offer => offer.exact || (soldAs && offer.variant === soldAs);
-  const prices = all.filter(o => isMatch(o) && o.priceTry).map(o => o.priceTry);
-  const floor = prices.length >= MIN_PRICES_FOR_CHECK ? median(prices) * SUSPICIOUS_RATIO : 0;
+  const matches = all.filter(o => isMatch(o) && o.priceTry && !o.warning && !rejected.has(offerKey(o)));
+  const oddHeads = findOddHeads(matches);
+  const byStore = new Map();
+  matches.forEach(o => byStore.set(o.site.id, [...(byStore.get(o.site.id) || []), o.priceTry]));
+  const storeMedians = [...byStore.values()].map(median);
+  const enough = storeMedians.length >= MIN_STORES_FOR_CHECK && matches.length >= MIN_PRICES_FOR_CHECK;
+  const floor = enough ? median(storeMedians) * SUSPICIOUS_RATIO : 0;
 
   const exact = [];
   const similar = [];
@@ -37,6 +66,9 @@ export function compare(siteStates, catalog, finished) {
       if (offer.matchPercent >= MIN_SIMILAR_MATCH) similar.push(offer);
     }
     else if (!offer.priceTry) similar.push({ ...offer, reason: 'Fiyat yok' });
+    else if (rejected.has(offerKey(offer))) similar.push({ ...offer, reason: 'Siz çıkardınız' });
+    else if (offer.warning) similar.push({ ...offer, reason: offer.warning });
+    else if (oddHeads.has(offer.head)) similar.push({ ...offer, reason: 'Farklı ürün olabilir' });
     else if (offer.priceTry < floor) similar.push({ ...offer, reason: 'Şüpheli düşük fiyat' });
     else exact.push({ ...offer, reason: null });
   });

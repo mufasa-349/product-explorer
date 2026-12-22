@@ -2,7 +2,7 @@ import { useCallback, useEffect, useReducer, useRef } from 'react';
 
 const API = `${import.meta.env.BASE_URL}api`;
 
-const IDLE = { phase: 'idle', query: '', rates: null, sites: {}, error: null, warning: null, fallback: false };
+const IDLE = { phase: 'idle', query: '', rates: null, sites: {}, error: null, warning: null, fallback: false, stopped: false };
 
 function reducer(state, action) {
   switch (action.type) {
@@ -28,7 +28,7 @@ function reducer(state, action) {
       const sites = Object.fromEntries(Object.entries(state.sites).map(([id, site]) => (
         [id, site.status === 'queued' || site.status === 'searching' ? { ...site, status: 'cancelled' } : site]
       )));
-      return { ...state, phase: 'done', sites, error: action.error || null };
+      return { ...state, phase: 'done', sites, error: action.error || null, stopped: true };
     }
     default:
       return state;

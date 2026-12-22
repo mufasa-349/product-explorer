@@ -30,6 +30,20 @@ const cases = [
   ['manscaped lawn mower 5.0 ultra', 'MANSCAPED® The Lawn Mower® 3.0 Plus Groin & Body Hair Trimmer', false],
   ['iphone 17 256gb siyah', 'Apple iPhone 17 256GB Black', true],
   ['iphone 17 256gb siyah', 'Apple iPhone 17 256GB Lavendel Weiß', false],
+  ['Ledger Nano X', 'Ledger Nano X Pod - On-The-go Protection', false],
+  ['Ledger Nano X', 'Ledger Nano X Pod', false],
+  ['Ledger Nano X', 'Ledger Nano X Family Pack', false],
+  ['Ledger Nano X', 'Ledger Nano X (3 Pack) - Original Crypto Hardware Wallet', false],
+  ['Ledger Nano X', 'Ledger Nano X and Ledger Nano S Plus', false],
+  ['Ledger Nano X', 'Husa protectie portofel electronic Ledger Nano X, tip Pod', false],
+  ['Ledger Nano X', 'Pod Case - On-The-go Protection for Your Ledger Nano X', false],
+  ['Ledger Nano X', 'Ledger Nano X', true],
+  ['Ledger Nano X', 'Ledger Original Ledger Nano X Hardware Wallet Bluetooth Cold Wallet', true],
+  ['Ledger Nano X', 'Ledger Nano X Green - Secure Crypto Wallet Signers with Bluetooth or Cable Connectivity', true],
+  ['Ledger Nano X', 'Portofel electronic Ledger Nano X, pentru criptomonede, Onyx Black', true],
+  ['Ledger Nano X pod', 'Ledger Nano X Pod', true],
+  ['airpods pro 3', 'Apple AirPods Pro 3 with MagSafe Charging Case', true],
+  ['airpods pro 3', 'Apple AirPods Pro 3 Silicone Case', false],
   ['dyson v15', 'Dyson V15 Detect Kablosuz Süpürge', true]
 ];
 

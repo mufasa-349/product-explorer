@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearch } from './useSearch.js';
 import { useMediaQuery } from './useMediaQuery.js';
-import { compare } from './compare.js';
+import { compare, offerKey } from './compare.js';
+import { toJpeg } from './image.js';
 import { fromTry, money } from './format.js';
 import { load, save } from './storage.js';
 import SearchBar from './SearchBar.jsx';
@@ -9,7 +10,7 @@ import StorePicker from './StorePicker.jsx';
 import Summary from './Summary.jsx';
 import PriceTable from './PriceTable.jsx';
 import CountryDetail, { CountryDetailSkeleton } from './CountryDetail.jsx';
-import { pendingCountries } from './PendingRows.jsx';
+import { PendingDetail, pendingCountries } from './PendingRows.jsx';
 import Elapsed from './Elapsed.jsx';
 import StoreStatus from './StoreStatus.jsx';
 import { SimilarOffers } from './Offers.jsx';
@@ -17,6 +18,8 @@ import Flag from './Flag.jsx';
 
 const CURRENCIES = ['TRY', 'USD', 'EUR'];
 const MAX_RECENT = 6;
+const MAX_REMEMBERED_QUERIES = 50;
+const NONE = [];
 
 export default function App() {
   const [catalog, setCatalog] = useState(null);
@@ -27,6 +30,8 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [image, setImage] = useState(null);
   const [picked, setPicked] = useState(null);
+  // Aramaya göre kullanıcının "bu değil" dediği ilanlar; aynı arama tekrarlanınca hatırlanır.
+  const [rejections, setRejections] = useState(() => load('rejectedOffers', {}));
   const wide = useMediaQuery('(min-width: 1100px)');
   const { search, stop, ...state } = useSearch();
 
@@ -41,8 +46,17 @@ export default function App() {
   useEffect(() => save('excludedStores', [...excluded]), [excluded]);
   useEffect(() => save('currency', currency), [currency]);
   useEffect(() => save('recentSearches', recent), [recent]);
+  useEffect(() => save('rejectedOffers', rejections), [rejections]);
 
-  const result = useMemo(() => (catalog ? compare(state.sites, catalog, state.phase === 'done') : null), [state.sites, catalog, state.phase]);
+  const rejectionKey = state.query.toLocaleLowerCase('tr');
+  const rejected = rejections[rejectionKey] || NONE;
+  const setRejected = keys => setRejections(all => (
+    Object.fromEntries([[rejectionKey, keys], ...Object.entries(all).filter(([key]) => key !== rejectionKey)]
+      .filter(([, list]) => list.length).slice(0, MAX_REMEMBERED_QUERIES))
+  ));
+  const reject = offer => setRejected([...rejected, offerKey(offer)]);
+
+  const result = useMemo(() => (catalog ? compare(state.sites, catalog, state.phase === 'done', new Set(rejected)) : null), [state.sites, catalog, state.phase, rejected]);
 
   const idle = state.phase === 'idle';
   const searching = state.phase === 'searching';
@@ -81,11 +95,12 @@ export default function App() {
   };
 
   // Geniş ekranda seçim yapılana kadar panel hep en ucuz ülkeyi izler.
-  const pickedRow = result.rows.find(row => row.country.code === picked);
-  const selected = pickedRow || (wide ? result.rows[0] : null);
+  const selected = picked || (wide && result.rows[0]?.country.code) || null;
+  const selectedRow = result.rows.find(row => row.country.code === selected);
   const select = code => setPicked(!wide && picked === code ? null : code);
 
-  const pending = searching ? pendingCountries(catalog, state.sites, result.rows) : [];
+  const pending = pendingCountries(catalog, state.sites, result.rows, picked);
+  const selectedPending = pending.find(item => item.country.code === selected);
 
   const searchBar = (
     <SearchBar
@@ -93,7 +108,7 @@ export default function App() {
       query={query}
       onQuery={setQuery}
       image={image}
-      onImage={setImage}
+      onImage={file => (file ? toJpeg(file).then(setImage) : setImage(null))}
       searching={searching}
       canSearch={Boolean(query.trim()) && activeIds.length > 0}
       onSubmit={() => runSearch(query)}
@@ -151,7 +166,7 @@ export default function App() {
             <h1>{state.query}</h1>
             <p className="results-state">
               {searching && <span className="spinner" aria-hidden="true" />}
-              <span aria-live="polite">{searching ? `${finished}/${states.length} mağaza tarandı` : 'Arama tamamlandı'}</span>
+              <span aria-live="polite">{searching ? `${finished}/${states.length} mağaza tarandı` : state.stopped ? 'Arama durduruldu' : 'Arama tamamlandı'}</span>
               {searching && <Elapsed key={state.query} />}
             </p>
           </div>
@@ -160,14 +175,26 @@ export default function App() {
           {state.fallback && <p className="notice">Ev bilgisayarı kapalı olduğu için aramayı sunucu yapıyor. Daha yavaş sürer ve bazı ülkeler eksik kalabilir.</p>}
           {state.warning && <p className="notice">{state.warning}</p>}
 
+          {rejected.length > 0 && (
+            <p className="notice">
+              Bu aramada {rejected.length} teklifi çıkardınız.
+              <button type="button" className="link" onClick={() => setRejected([])}>Geri al</button>
+            </p>
+          )}
           {result.soldAs && <p className="notice">Bu ürün mağazalarda “{result.soldAs}” ekiyle satılıyor; o modelin fiyatları karşılaştırılıyor.</p>}
 
-          {result.rows.length > 0 || searching ? (
+          {result.rows.length > 0 || pending.length > 0 || searching ? (
             <>
               <Summary result={result} show={show} searching={searching} finished={finished} total={states.length} />
               <div className="workspace">
-                <PriceTable result={result} pending={pending} currency={currency} show={show} selected={selected} onSelect={select} inline={!wide} />
-                {wide && <aside className="panel" aria-label="Seçili ülke">{selected ? <CountryDetail row={selected} show={show} currency={currency} /> : <CountryDetailSkeleton />}</aside>}
+                <PriceTable result={result} pending={pending} currency={currency} show={show} selected={selected} onSelect={select} onReject={reject} inline={!wide} />
+                {wide && (
+                  // Panele gelince ülke sabitlenir; yeni sonuç, tıklanacak bağlantıyı değiştirmesin
+                  <aside className="panel" aria-label="Seçili ülke" onPointerEnter={() => selectedRow && setPicked(selected)}>
+                    {selectedRow && <CountryDetail key={selected} row={selectedRow} show={show} currency={currency} onReject={reject} />}
+                    {!selectedRow && (selectedPending ? <PendingDetail {...selectedPending} /> : <CountryDetailSkeleton />)}
+                  </aside>
+                )}
               </div>
             </>
           ) : (

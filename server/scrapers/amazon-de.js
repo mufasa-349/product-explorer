@@ -1,5 +1,5 @@
 const puppeteer = require('../browser');
-const { setDeliveryZip, preferCurrency } = require('./amazonAddress');
+const { openWithAddress, preferCurrency } = require('./amazonAddress');
 
 function normalizeCurrency(rawCurrency) {
   if (!rawCurrency) return 'EUR';
@@ -33,9 +33,7 @@ async function searchAmazonDE(query) {
       timeout: 30000
     });
 
-    if (await setDeliveryZip(page, '10115', 'AMAZON.DE')) {
-      await page.goto(searchUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    }
+    await openWithAddress(page, searchUrl, '10115', 'AMAZON.DE');
 
     try {
       await page.waitForSelector('[data-component-type="s-search-result"]', { timeout: 10000 });
@@ -164,6 +162,7 @@ async function searchAmazonDE(query) {
               price: price || 'Fiyat bulunamadı',
               currency,
               link,
+              cardText: (element.innerText || "").slice(0, 1500),
               image,
               matchScore,
               matchPercent,

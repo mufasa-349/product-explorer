@@ -23,6 +23,7 @@ Arayüz http://localhost:3000, API http://localhost:5001 adresinde açılır.
 | `server/scrapers/` | Mağaza başına bir scraper (Puppeteer) |
 | `server/browser.js` | Tarayıcı açma; arama bitince, zaman aşımında veya iptalde kapatma; engel tespiti |
 | `server/match.js` | Başlığın aranan ürünle birebir eşleşip eşleşmediği (`npm test`) |
+| `client/src/compare.js` | Eşleşen teklifleri ülkelere göre sıralar, fiyatı tutarsız ürün gruplarını eler |
 | `server/rates.js` | Canlı kur, alınamazsa yedek değerler |
 | `client/src/` | React arayüzü (Vite) |
 
@@ -36,6 +37,11 @@ Arayüz http://localhost:3000, API http://localhost:5001 adresinde açılır.
 | `WORKER_URL` | – | Verilirse aramalar önce bu adresteki ikinci sunucuya devredilir |
 | `SITE_TIMEOUT_MS` | 45000 | Mağaza başına süre sınırı |
 | `USD_TO_TRY_RATE`, `EUR_TO_TRY_RATE`, … | – | Canlı kurun yerine geçer |
+| `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET`, `EBAY_ENV` | – | eBay Browse API anahtarı; verilmezse `~/.product-explorer-ebay` dosyasından okunur |
+
+eBay anahtarı varsa eBay.com ve eBay.de tarayıcı yerine API ile aranır; satıcının ülkesi, kargo ücreti ve
+tahmini teslimat (eBay.com 90075, eBay.de 12043 posta koduna) da gelir. Anahtar repoya konmaz.
+Sandbox anahtarındaki ilanlar sahtedir; yalnızca `EBAY_ALLOW_SANDBOX=1` ile aramaya katılır.
 
 ## Yayın
 
@@ -58,5 +64,8 @@ altındadır. VPS için arayüz `npx vite build --base=/product-explorer/` ile d
 Amazon.com, ABD teslimat adresi ayarlandıktan sonra bazen insan doğrulaması ister. Uygulama bunu aşmaya
 çalışmaz; Türkiye'ye gönderilen ürünlerin TL fiyatlarıyla yetinir ve sonucun eksik olduğunu belirtir.
 
-eBay, eMAG.bg, Pricena, Toppreise ve Pazaruvaj otomatik aramayı engelleyebiliyor.
+eMAG.bg, Pricena, Toppreise ve Pazaruvaj otomatik aramayı engelleyebiliyor; eBay de anahtar yokken.
+
+Teslimat tarihi, kartında yazan mağazalarda gösterilir (Amazon, Noon, Skroutz; Akakçe'de yalnızca ücretsiz kargo).
+Tarihler o ülkenin içindeki teslimattır, Türkiye'ye değil.
 Bu mağazalar arayüzde nedeni ve doğrudan arama bağlantısıyla gösterilir.

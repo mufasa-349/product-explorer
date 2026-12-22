@@ -110,6 +110,7 @@ async function searchAkakce(query) {
               price: price || 'Fiyat bulunamadı',
               currency: 'TRY',
               link,
+              cardText: (element.innerText || "").slice(0, 1500),
               image,
               matchScore,
               matchPercent,

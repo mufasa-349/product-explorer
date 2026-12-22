@@ -1,5 +1,5 @@
 const puppeteer = require('../browser');
-const { setDeliveryZip, preferCurrency } = require('./amazonAddress');
+const { openWithAddress, preferCurrency } = require('./amazonAddress');
 
 async function searchAmazonUK(query) {
   let browser;
@@ -24,9 +24,7 @@ async function searchAmazonUK(query) {
       timeout: 30000
     });
 
-    if (await setDeliveryZip(page, 'SW1A 0AA', 'AMAZON.UK')) {
-      await page.goto(searchUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    }
+    await openWithAddress(page, searchUrl, 'SW1A 0AA', 'AMAZON.UK');
 
     try {
       await page.waitForSelector('[data-component-type="s-search-result"]', { timeout: 10000 });
@@ -159,6 +157,7 @@ async function searchAmazonUK(query) {
               price: price || 'Fiyat bulunamadı',
               currency,
               link,
+              cardText: (element.innerText || "").slice(0, 1500),
               image,
               matchScore,
               matchPercent,

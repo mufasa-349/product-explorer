@@ -7,6 +7,7 @@ const { searchAmazonIT } = require('./scrapers/amazon-it');
 const { searchAmazonNL } = require('./scrapers/amazon-nl');
 const { searchAmazonES } = require('./scrapers/amazon-es');
 const { searchEbay } = require('./scrapers/ebay');
+const ebayApi = require('./ebayApi');
 const { searchIdealo } = require('./scrapers/idealo');
 const { searchIdealoFR } = require('./scrapers/idealo-fr');
 const { searchNoon } = require('./scrapers/noon');
@@ -59,7 +60,11 @@ const SITES = [
   { id: 'noon', label: 'Noon', country: 'AE', search: searchNoon, url: q => `https://www.noon.com/uae-en/search/?q=${q}` },
   { id: 'idealo_fr', label: 'Idealo.fr', country: 'FR', search: searchIdealoFR, url: q => `https://www.idealo.fr/prechcat.html?q=${q}` },
   { id: 'technomarket', label: 'Technomarket', country: 'BG', search: searchTechnomarket, url: q => `https://www.technomarket.bg/search?query=${q}` },
-  { id: 'ebay', label: 'eBay', country: 'US', search: searchEbay, url: q => `https://www.ebay.com/sch/i.html?_nkw=${q}` },
+  // eBay anahtarı varsa API kullanılır: engellenmez, IP'ye bağlı olmadığı için sunucuda çalışır
+  ebayApi.enabled
+    ? { id: 'ebay', runOn: 'server', label: 'eBay.com', country: 'US', search: ebayApi.searchEbayUS, url: q => `https://www.ebay.com/sch/i.html?_nkw=${q}` }
+    : { id: 'ebay', label: 'eBay', country: 'US', search: searchEbay, url: q => `https://www.ebay.com/sch/i.html?_nkw=${q}` },
+  ...(ebayApi.enabled ? [{ id: 'ebay_de', runOn: 'server', label: 'eBay.de', country: 'DE', search: ebayApi.searchEbayDE, url: q => `https://www.ebay.de/sch/i.html?_nkw=${q}` }] : []),
   { id: 'toppreise', label: 'Toppreise', country: 'CH', search: searchToppreise, url: q => `https://www.toppreise.ch/browse?q=${q}` },
   { id: 'pricena', label: 'Pricena', country: 'AE', search: searchPricena, url: q => `https://ae.pricena.com/en/search/?s=${q}` },
   { id: 'pazaruvaj', label: 'Pazaruvaj', country: 'BG', search: searchPazaruvaj, url: q => `https://www.pazaruvaj.com/s/?q=${q}` },

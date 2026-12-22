@@ -154,6 +154,7 @@ function extractProducts(page, query) {
             price: price || 'Fiyat bulunamadı',
             currency: currency || 'USD',
             link,
+            cardText: (element.innerText || "").slice(0, 1500),
             image,
             matchScore,
             matchPercent,
